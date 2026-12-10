@@ -109,11 +109,21 @@ numbers must come from QNX 8.0 on QEMU (see `docs/SETUP.md`).
 ```
 src/            C source: common.{h,c}, server.c, client.c
 host/           Python analyser (analyze.py, stdlib only)
-qnx/            QNX image buildfile (mkifs)
-cmake/          QNX toolchain file (to be added with the SDP)
+qnx/            QNX image buildfile (mkifs, corrected for SDP 8.0)
+qnx-install/    Headless SDP 8.0 install script (install-sdp.sh)
+cmake/          QNX toolchain file (unverified until the SDP is installed)
 tests/          Unit test for the statistics code
 examples/       run-qemu.sh, run-host-sim.sh
 docs/           SETUP.md — SDP download, QEMU, submission checklist
+
+## Status (2026-12-11, Stage 2)
+
+- myQNX licence Accepted + Deployed; QEMU 8.2.2 installed on the host.
+- **Blocked:** the QNX Software Center installer must be downloaded
+  with a myQNX login in the browser (direct download returns the
+  login page); then `./qnx-install/install-sdp.sh` installs SDP 8.0.
+- No QNX run yet: no `qcc` build, no QEMU boot, no real QNX latency
+  numbers. The Linux simulation numbers are not QNX results.
 ```
 
 ## Hackathon
