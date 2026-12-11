@@ -32,11 +32,17 @@
 #   # qnx_latency_client --size 256 --iterations 5000 \
 #   #     --csv /tmp/latency.csv --json /tmp/latency.json
 #
-# NOT YET VERIFIED with real mkifs — the SDP is not installed yet
-# (see docs/SETUP.md). Verify with dumpifs after the first build.
+# 2026-12-11: switched the bootstrap from `bios` to `multiboot`.
+# The bios.boot image has no Multiboot header and no bzImage header,
+# so QEMU's -kernel loader (linuxboot option ROM) jumps into it and
+# hangs after SeaBIOS "Booting from ROM.." — verified with both
+# QEMU 8.2.2 (which asserted in cpus.c) and 9.2.1 (silent hang).
+# multiboot.boot adds a Multiboot header, which QEMU -kernel loads
+# properly. Verify with: python3 -c "open('qnx/latency.ifs','rb')
+# .read().find(b'\x02\xb0\xad\x1b')" — must be >= 0.
 
 [image=0x1400000]
-[virtual=x86_64,bios +compress] .bootstrap = {
+[virtual=x86_64,multiboot +compress] .bootstrap = {
     startup-x86 -v
     PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll procnto-smp-instr -v
 }
@@ -52,7 +58,18 @@
     # It sets its own priority via --server-priority; `on` is not
     # in this image, so start it directly.
     /bin/qnx_latency_server --server-priority 20 &
-    display_msg "Server up. Run: qnx_latency_client --size 256 --iterations 5000"
+    display_msg "Server up. Running latency tests automatically:"
+    # Auto-run: the QEMU guest has no keyboard driver in this image,
+    # so the client is run from the boot script instead of typed
+    # interactively. The client retries name_open() until the server
+    # has published its name. Results print here and are also saved
+    # to /tmp/*.csv and /tmp/*.json.
+    /bin/qnx_latency_client --size 256 --iterations 1000 --csv /tmp/latency-256.csv --json /tmp/latency-256.json
+    # The client sends a termination message when it finishes, so
+    # the server exits after each run: start it again for run 2.
+    /bin/qnx_latency_server --server-priority 20 &
+    /bin/qnx_latency_client --size 4096 --iterations 500 --csv /tmp/latency-4096.csv --json /tmp/latency-4096.json
+    display_msg "Latency tests done. Shell ready."
     [+session] esh
 }
 
@@ -60,20 +77,23 @@
 [type=link] /bin/sh=/proc/boot/esh
 
 # Our binaries, built by `make -f Makefile.qnx` in the repo root.
-# mkifs runs from the repo root, so the sources are ./qnx_latency_*.
-[perms=0755] /bin/qnx_latency_server=qnx_latency_server
-[perms=0755] /bin/qnx_latency_client=qnx_latency_client
+# mkifs needs absolute host paths for files outside $QNX_TARGET.
+[perms=0755] /bin/qnx_latency_server=/home/hatch/workspace/qnx-latency-tool/qnx_latency_server
+[perms=0755] /bin/qnx_latency_client=/home/hatch/workspace/qnx-latency-tool/qnx_latency_client
 
 # Shared libraries (QNX SDP 8.0; unversioned names resolve via $QNX_TARGET).
 libc.so
 libgcc_s.so.1
 /usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
 libm.so
+# devc-ser8250 needs libsecpol.so.1; without it the driver fails to
+# load, /dev/ser1 never appears and the serial console stays dead.
+libsecpol.so.1
 
-# Shell and utilities.
-/bin/esh
-/bin/ls
-/bin/cat
+# Shell (bare name resolves from $QNX_TARGET).
+# ls/cat are not in the minimal SDP baseline, so they are omitted;
+# esh provides the interactive shell for running the client.
+esh
 
 # Serial console driver.
 devc-ser8250

@@ -22,6 +22,7 @@
 #ifdef __QNX__
 #include <sys/neutrino.h>
 #include <sys/netmgr.h>
+#include <sys/dispatch.h>
 #include <pthread.h>
 #include <sched.h>
 #else
@@ -88,8 +89,17 @@ static int run_qnx_client(const LatencyConfig *cfg)
                 cfg->client_priority, strerror(errno));
 
     /* name_open() resolves the server's channel; ConnectAttach()
-     * gives us a connection id for MsgSend(). */
-    int coid = name_open(cfg->server_name, 0);
+     * gives us a connection id for MsgSend(). Retry briefly: at
+     * boot the client may start a moment before the server has
+     * published its name. */
+    int coid = -1;
+    for (int attempt = 0; attempt < 50 && coid == -1; attempt++) {
+        coid = name_open(cfg->server_name, 0);
+        if (coid == -1) {
+            struct timespec ts = { 0, 100 * 1000 * 1000 };
+            nanosleep(&ts, NULL);
+        }
+    }
     if (coid == -1) {
         fprintf(stderr, "client: name_open(%s) failed: %s "
                         "(is the server running?)\n",

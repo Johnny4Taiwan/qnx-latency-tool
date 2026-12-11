@@ -76,7 +76,7 @@ static int run_qnx_server(const LatencyConfig *cfg)
 
     uint64_t received = 0;
     while (!g_stop) {
-        _msg_info info;
+        struct _msg_info info;
         int rcvid = MsgReceive(chid, buf, (int)buf_size, &info);
         if (rcvid == -1) {
             if (errno == EINTR)

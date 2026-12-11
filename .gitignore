@@ -19,3 +19,5 @@ examples/latency-summary.json
 __pycache__/
 *.pyc
 .DS_Store
+qemu-*.log
+qemu-serial*.log
