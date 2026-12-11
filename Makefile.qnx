@@ -1,0 +1,32 @@
+# QNX SDP 8.0 build — run inside the QNX SDP 8.0 environment.
+#
+#   source $QNX_HOST/../qnxsdp-env.sh
+#   make -f Makefile.qnx            # builds for x86_64 QNX 8.0 (QEMU)
+#   make -f Makefile.qnx TARGET=aarch64le   # for Raspberry Pi 5 / ARM64
+#
+# The QNX compiler is qcc. TARGET selects the qcc -V variant.
+# This Makefile is NOT used on the Linux host; use CMake for that.
+
+TARGET ?= x86_64
+CC      = qcc
+CFLAGS  = -Vgcc_nto$(TARGET) -O2 -Wall -Wextra -std=c11 -D_QNX_SOURCE
+LDFLAGS = -lm
+
+SRCS_COMMON = src/common.c
+OBJS_COMMON = common.o
+
+all: qnx_latency_server qnx_latency_client
+
+common.o: src/common.c src/common.h
+	$(CC) $(CFLAGS) -c src/common.c -o common.o
+
+qnx_latency_server: src/server.c common.o
+	$(CC) $(CFLAGS) src/server.c common.o -o qnx_latency_server $(LDFLAGS)
+
+qnx_latency_client: src/client.c common.o
+	$(CC) $(CFLAGS) src/client.c common.o -o qnx_latency_client $(LDFLAGS)
+
+clean:
+	rm -f common.o qnx_latency_server qnx_latency_client
+
+.PHONY: all clean

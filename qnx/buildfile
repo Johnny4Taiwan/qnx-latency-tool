@@ -1,0 +1,48 @@
+# QNX 8.0 image buildfile for QEMU x86_64.
+#
+# UNTESTED until QNX SDP 8.0 is installed — see docs/SETUP.md.
+# Build the image with mkifs (inside the SDP environment):
+#
+#   source $QNX_HOST/../qnxsdp-env.sh
+#   mkifs -v qnx/buildfile qnx/latency.ifs
+#
+# Boot it in QEMU (x86_64, 512 MB RAM):
+#
+#   qemu-system-x86_64 -m 512 -kernel qnx/latency.ifs \
+#       -nographic -serial mon:stdio
+#
+# The image starts the latency server at priority 20, then drops to a
+# shell so the client can be run interactively:
+#
+#   # qnx_latency_client --size 256 --iterations 5000 \
+#   #     --csv /tmp/latency.csv --json /tmp/latency.json
+#
+# Adapted from the QNX SDP 8.0 QEMU examples in the QNX documentation.
+# Paths (startup-bios, procnto-smp, libc.so, etc.) are the standard
+# SDP 8.0 x86_64 locations; verify them against your installed SDP.
+
+[image=0x100000]
+[virtual=x86_64,bios +compress] .bootstrap = {
+    startup-bios -v
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll procnto-smp-instr -v
+}
+
+[+script] .script = {
+    procmgr_symlink ../../proc/boot/libc.so.4 /usr/lib/ldqnx.so.2
+    display_msg "QNX 8.0 latency image — starting server"
+    # Server at real-time priority 20 (SCHED_FIFO, see server.c).
+    on -p 20 /bin/qnx_latency_server --server-priority 20 &
+    display_msg "Server up. Run: qnx_latency_client --size 256 --iterations 5000"
+    reopen /dev/con1
+    [+session] esh
+}
+
+# Binaries and libraries copied into the image.
+[type=link] /bin/sh=/proc/boot/esh
+/bin/qnx_latency_server
+/bin/qnx_latency_client
+/bin/esh
+/bin/ls
+/bin/cat
+/lib/dll/libc.so.4
+/lib/dll/libm.so.3
